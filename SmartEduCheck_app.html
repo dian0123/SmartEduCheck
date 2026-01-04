@@ -1,0 +1,705 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SmartEdu Check</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- Mammoth (docx -> text) -->
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0f1724; --card:#0b1220; --muted:#98a2b3; --accent:#00d4ff;
+      --accent-2:#7c3aed; --glass: rgba(255,255,255,0.04);
+      --safe:#10b981; --warn:#f59e0b; --danger:#fb7185;
+      --radius:12px;
+      --gap:12px;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:
+      radial-gradient(1200px 600px at 10% 10%, rgba(7,29,57,0.45), transparent 10%),
+      radial-gradient(1000px 500px at 95% 90%, rgba(32,10,60,0.28), transparent 12%),
+      linear-gradient(180deg,#04111a 0%, #071927 100%);
+      color:#e6eef6;padding:18px;}
+    .container{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 380px;gap:18px;align-items:start}
+    header{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-bottom:6px}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:700;color:#012;font-size:16px}
+    h1{margin:0;font-size:18px}
+    p.subtitle{margin:0;color:var(--muted);font-size:13px}
+
+    /* main card */
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:var(--radius); padding:14px; box-shadow:0 8px 30px rgba(2,6,23,0.6); border:1px solid rgba(255,255,255,0.03)}
+    .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+    .drop{min-height:200px;border-radius:10px;padding:10px;background:var(--glass);border:1px dashed rgba(255,255,255,0.06);transition:all .14s ease;display:flex;flex-direction:column;gap:8px}
+    .drop.drag{border-color:var(--accent);transform:translateY(-4px)}
+    textarea{width:100%;min-height:120px;background:transparent;border:0;color:inherit;resize:vertical;padding:8px;font-size:14px}
+    .row{display:flex;gap:8px;align-items:center}
+    .btn{background:linear-gradient(90deg,var(--accent),var(--accent-2));border:none;color:#012;padding:8px 10px;border-radius:8px;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(7,29,57,0.5)}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);box-shadow:none}
+    .small{font-size:12px;color:var(--muted)}
+    .progress{height:6px;background:rgba(255,255,255,0.03);border-radius:8px;overflow:hidden;margin-top:8px}
+    .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .4s}
+
+    /* results */
+    .score{font-size:34px;font-weight:700}
+    .legend{display:flex;gap:8px;align-items:center}
+    .chip{padding:6px 8px;border-radius:8px;font-weight:600;color:#012}
+    .chip.safe{background:var(--safe)} .chip.warn{background:var(--warn)} .chip.danger{background:var(--danger)}
+    .highlist{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+    .snippet{background:rgba(255,255,255,0.02);padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.03)}
+    .meta{font-size:13px;color:var(--muted)}
+
+    /* guru mode */
+    .guru{margin-top:12px;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03)}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:6px;border-bottom:1px solid rgba(255,255,255,0.03);font-size:13px;text-align:left}
+    .table-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+    footer{grid-column:1/-1;text-align:center;color:var(--muted);font-size:13px;margin-top:8px}
+
+    /* mobile responsive */
+    @media(max-width:900px){
+      .container{grid-template-columns:1fr; padding:12px}
+      .logo{width:44px;height:44px}
+      .two{grid-template-columns:1fr}
+      .panel{order:3}
+      main{order:1}
+      aside{order:2}
+      .btn{padding:10px 12px}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">SE</div>
+      <div style="flex:1">
+        <h1>SmartEdu Check</h1>
+        <p class="subtitle">Pendeteksi kemiripan & parafrase + support PDF/DOCX + Mode Guru</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="themeToggle" class="btn ghost small">🌙 Mode Gelap</button>
+      </div>
+    </header>
+
+    <!-- main input area -->
+    <main class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small">Input Tugas</div>
+          <div class="small" style="color:var(--muted)">Tempel teks, upload .txt/.docx/.pdf, atau seret file ke area</div>
+        </div>
+        <div class="small">Threshold: <strong id="thVal">0.70</strong></div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="two">
+        <div id="dropA" class="drop" data-side="A">
+          <div class="row" style="justify-content:space-between">
+            <strong>Teks A — Siswa 1</strong>
+            <div class="small" id="nameA">kosong</div>
+          </div>
+
+          <textarea id="textA" placeholder="Tempel teks A..."></textarea>
+
+          <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
+            <input id="fileA" type="file" accept=".txt,.pdf,.docx" style="display:none" />
+            <button class="btn" id="pickA">Upload File</button>
+            <button class="btn ghost" id="clearA">Bersihkan</button>
+            <div style="flex:1"></div>
+            <div class="small">Karakter: <span id="lenA">0</span></div>
+          </div>
+        </div>
+
+        <div id="dropB" class="drop" data-side="B">
+          <div class="row" style="justify-content:space-between">
+            <strong>Teks B — Siswa 2</strong>
+            <div class="small" id="nameB">kosong</div>
+          </div>
+
+          <textarea id="textB" placeholder="Tempel teks B..."></textarea>
+
+          <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
+            <input id="fileB" type="file" accept=".txt,.pdf,.docx" style="display:none" />
+            <button class="btn" id="pickB">Upload File</button>
+            <button class="btn ghost" id="clearB">Bersihkan</button>
+            <div style="flex:1"></div>
+            <div class="small">Karakter: <span id="lenB">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button id="check" class="btn">Periksa Kemiripan</button>
+        <button id="exportTxt" class="btn ghost">Unduh TXT</button>
+        <button id="exportCsv" class="btn ghost">Unduh CSV</button>
+        <button id="copyReport" class="btn ghost">Copy Ringkasan</button>
+        <button id="reset" class="btn ghost">Reset</button>
+
+        <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+          <label class="small">Sensitivity</label>
+          <input id="thresh" type="range" min="0.05" max="0.95" step="0.05" value="0.7" />
+        </div>
+      </div>
+
+      <div class="progress" aria-hidden="true"><i id="progressBar"></i></div>
+
+      <div id="resultArea" style="margin-top:12px;display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Hasil Ringkasan</div>
+            <div style="display:flex;gap:12px;align-items:center">
+              <div class="score" id="scoreVal">0%</div>
+              <div class="small">Kategori: <span id="cat">—</span></div>
+            </div>
+          </div>
+          <div class="small">Waktu proses: <span id="timeElapsed">0s</span></div>
+        </div>
+
+        <div style="height:10px"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div>
+            <div class="small">Highlight — Teks A</div>
+            <div id="highA" class="highlist"></div>
+          </div>
+          <div>
+            <div class="small">Highlight — Teks B</div>
+            <div id="highB" class="highlist"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Guru Mode -->
+      <div class="guru">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <strong>Mode Guru — Rekap Nilai</strong>
+          <div class="table-actions">
+            <button id="addManual" class="btn ghost">Tambah Siswa Manual</button>
+            <button id="addFromResult" class="btn">Rekap dari Hasil Saat Ini</button>
+            <button id="exportGrades" class="btn ghost">Export Grades CSV</button>
+          </div>
+        </div>
+        <div style="height:8px"></div>
+        <div id="gradeSection">
+          <table id="gradeTable" aria-live="polite">
+            <thead><tr><th>Nama</th><th>Kelas</th><th>Skor (%)</th><th>Nilai</th><th>Aksi</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+    </main>
+
+    <!-- right panel -->
+    <aside class="panel card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="small">Skor Kemiripan</div>
+          <div class="score" id="sideScore">0%</div>
+        </div>
+        <div>
+          <div class="legend">
+            <div class="chip safe">Aman &lt;20%</div>
+            <div class="chip warn">Mirip 20–40%</div>
+            <div class="chip danger">Mencurigakan &gt;40%</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="small">Preview & Tips</div>
+      <div style="height:8px"></div>
+      <div class="snippet">
+        <div class="meta">• Upload .pdf/.docx/.txt langsung ke area input.<br>• Sensitivity mengatur ketatnya highlight kalimat.<br>• Mode Guru: rekap cepat & export CSV.</div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="small">Ringkasan Cepat</div>
+      <div style="height:8px"></div>
+      <div class="snippet" id="summaryBox">Belum ada pengecekan.</div>
+    </aside>
+
+    <footer>SmartEdu Check PRO © 2025 — Untuk tugas & pengajaran.</footer>
+  </div>
+
+<script>
+/* SmartEdu Check PRO - Full features:
+  - .docx/.pdf/.txt upload (mammoth + pdf.js)
+  - Mobile responsive
+  - Enhanced paraphrase detection (hybrid)
+  - Mode Guru: grade table, export CSV
+  - Theme toggle (dark/light)
+*/
+
+// Utility
+const $ = id => document.getElementById(id);
+function escapeHtml(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// Elements
+const textA = $('textA'), textB = $('textB');
+const fileA = $('fileA'), fileB = $('fileB');
+const pickA = $('pickA'), pickB = $('pickB');
+const clearA = $('clearA'), clearB = $('clearB');
+const nameA = $('nameA'), nameB = $('nameB');
+const lenA = $('lenA'), lenB = $('lenB');
+const checkBtn = $('check'), resetBtn = $('reset');
+const thresh = $('thresh'), thVal = $('thVal');
+const progressBar = $('progressBar');
+const resultArea = $('resultArea'), scoreVal = $('scoreVal'), sideScore = $('sideScore');
+const cat = $('cat'), highA = $('highA'), highB = $('highB');
+const timeElapsed = $('timeElapsed'), summaryBox = $('summaryBox');
+const exportTxt = $('exportTxt'), exportCsv = $('exportCsv'), copyReport = $('copyReport');
+const themeToggle = $('themeToggle');
+
+// Basic UI helpers
+function updateLen(){ if(lenA) lenA.textContent = textA.value.length; if(lenB) lenB.textContent = textB.value.length; }
+textA.addEventListener('input', updateLen); textB.addEventListener('input', updateLen);
+thresh.oninput = ()=> thVal.textContent = parseFloat(thresh.value).toFixed(2);
+
+// THEME toggle (auto+manual)
+if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+  document.documentElement.classList.add('light');
+  themeToggle.textContent = '☀️ Mode Terang';
+}
+themeToggle.addEventListener('click', ()=>{
+  document.documentElement.classList.toggle('light');
+  themeToggle.textContent = document.documentElement.classList.contains('light') ? '☀️ Mode Terang' : '🌙 Mode Gelap';
+});
+
+// Drag & drop + file handling
+function setupDrop(id, fileInput, nameEl, textEl){
+  const drop = $(id);
+  drop.addEventListener('dragover', e=>{ e.preventDefault(); drop.classList.add('drag') });
+  drop.addEventListener('dragleave', e=>{ drop.classList.remove('drag') });
+  drop.addEventListener('drop', async e=>{ e.preventDefault(); drop.classList.remove('drag'); const f = e.dataTransfer.files[0]; if(!f) return; await handleFileLoad(f, textEl, nameEl); });
+  fileInput.addEventListener('change', async e=>{ const f = e.target.files[0]; if(!f) return; await handleFileLoad(f, textEl, nameEl); });
+}
+
+async function handleFileLoad(file, textEl, nameEl){
+  const name = file.name || 'file';
+  if(nameEl) nameEl.textContent = name;
+  const ext = name.split('.').pop().toLowerCase();
+  if(ext === 'txt'){
+    const txt = await file.text();
+    textEl.value = txt;
+    updateLen();
+  } else if(ext === 'docx'){
+    await parseDocxFile(file, textEl);
+  } else if(ext === 'pdf'){
+    await parsePdfFile(file, textEl);
+  } else {
+    alert('Format tidak didukung (pakai .txt, .docx, atau .pdf)');
+  }
+}
+
+// initialize dropzones
+setupDrop('dropA', fileA, nameA, textA);
+setupDrop('dropB', fileB, nameB, textB);
+if(pickA) pickA.addEventListener('click', ()=> fileA.click());
+if(pickB) pickB.addEventListener('click', ()=> fileB.click());
+if(clearA) clearA.addEventListener('click', ()=> { textA.value=''; if(nameA) nameA.textContent='kosong'; updateLen(); });
+if(clearB) clearB.addEventListener('click', ()=> { textB.value=''; if(nameB) nameB.textContent='kosong'; updateLen(); });
+
+// --- DOCX Parsing (mammoth) ---
+async function parseDocxFile(file, textEl){
+  try{
+    const arrayBuffer = await file.arrayBuffer();
+    const result = await mammoth.extractRawText({arrayBuffer: arrayBuffer});
+    textEl.value = result.value || '';
+    updateLen();
+  } catch(e){
+    console.error('docx parse error', e);
+    alert('Gagal membaca DOCX: ' + e.message);
+  }
+}
+
+// --- PDF Parsing (pdf.js) ---
+async function parsePdfFile(file, textEl){
+  try{
+    const arrayBuffer = await file.arrayBuffer();
+    const uint8 = new Uint8Array(arrayBuffer);
+    const pdf = await pdfjsLib.getDocument({data:uint8}).promise;
+    let fullText = '';
+    for(let p=1;p<=pdf.numPages;p++){
+      const page = await pdf.getPage(p);
+      const content = await page.getTextContent();
+      const strings = content.items.map(i => i.str);
+      fullText += strings.join(' ') + '\n\n';
+    }
+    textEl.value = fullText.trim();
+    updateLen();
+  } catch(e){
+    console.error('pdf parse error', e);
+    alert('Gagal membaca PDF: ' + e.message);
+  }
+}
+
+/* -------------------------
+   Similarity / Paraphrase engine
+   Hybrid method:
+   - TF-IDF (smoothed) + Cosine
+   - Token Jaccard
+   - Char-trigram Jaccard
+   - Normalized Levenshtein (for short texts)
+   Final score = weighted sum (0..1)
+--------------------------*/
+
+// Tokenizer (unicode)
+function tokenize(text){
+  if(!text) return [];
+  return text.toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/).filter(Boolean);
+}
+
+// char trigrams
+function charTrigrams(text){
+  const s = text.toLowerCase().replace(/\s+/g,' ');
+  const padded = '  ' + s + '  ';
+  const t = [];
+  for(let i=0;i<padded.length-2;i++) t.push(padded.slice(i,i+3));
+  return t;
+}
+
+function trigramJaccard(aText, bText){
+  const A = new Set(charTrigrams(aText));
+  const B = new Set(charTrigrams(bText));
+  const inter = [...A].filter(x=>B.has(x)).length;
+  const uni = new Set([...A, ...B]).size || 1;
+  return inter/uni;
+}
+
+function tokenJaccard(aTokens, bTokens){
+  const A = new Set(aTokens);
+  const B = new Set(bTokens);
+  const inter = [...A].filter(x=>B.has(x)).length;
+  const uni = new Set([...A, ...B]).size || 1;
+  return inter/uni;
+}
+
+// Levenshtein distance normalized (0..1 similarity)
+function levenshtein(a,b){
+  if(a===b) return 0;
+  const m = a.length, n = b.length;
+  if(m===0) return n;
+  if(n===0) return m;
+  let v0 = new Array(n+1), v1 = new Array(n+1);
+  for(let j=0;j<=n;j++) v0[j]=j;
+  for(let i=0;i<m;i++){
+    v1[0]=i+1;
+    for(let j=0;j<n;j++){
+      const cost = a[i]===b[j]?0:1;
+      v1[j+1]=Math.min(v1[j]+1, v0[j+1]+1, v0[j]+cost);
+    }
+    const tmp=v0; v0=v1; v1=tmp;
+  }
+  return v0[n];
+}
+function normLevenshteinSim(a,b){
+  const dist = levenshtein(a,b);
+  const maxLen = Math.max(a.length, b.length) || 1;
+  return 1 - (dist / maxLen); // 1 = identical
+}
+
+// TF-IDF functions (smoothed)
+function termFreq(tokens){
+  const tf={};
+  tokens.forEach(t=> tf[t]=(tf[t]||0)+1);
+  return tf;
+}
+function idf(docsTokens){
+  const N = docsTokens.length;
+  const df = {};
+  docsTokens.forEach(tokens => { new Set(tokens).forEach(t => df[t]=(df[t]||0)+1); });
+  const out = {};
+  Object.keys(df).forEach(t => out[t] = Math.log((1+N)/(1+df[t])) + 1);
+  return out;
+}
+function toVector(tfMap, idfMap){
+  const v = {};
+  Object.keys(tfMap).forEach(k => { v[k] = tfMap[k] * (idfMap[k] || 0); });
+  return v;
+}
+function cosineVec(a,b){
+  const ka = Object.keys(a), kb = Object.keys(b);
+  let dot=0, na=0, nb=0;
+  ka.forEach(k=>{ const v=a[k]; na+=v*v; if(b[k]) dot+=v*b[k]; });
+  kb.forEach(k=>{ const v=b[k]; nb+=v*v; });
+  na=Math.sqrt(na); nb=Math.sqrt(nb);
+  if(na===0 || nb===0) return 0;
+  return dot/(na*nb);
+}
+
+// Hybrid similarity for two texts
+function hybridSimilarity(aText, bText){
+  // basic clean
+  const a = (aText||'').trim();
+  const b = (bText||'').trim();
+  if(!a || !b) return 0;
+
+  // exact equality
+  if(a === b) return 1;
+
+  // tokens
+  const tokensA = tokenize(a);
+  const tokensB = tokenize(b);
+
+  // TF-IDF Cosine
+  const idfMap = idf([tokensA, tokensB]);
+  const vecA = toVector(termFreq(tokensA), idfMap);
+  const vecB = toVector(termFreq(tokensB), idfMap);
+  let cos = cosineVec(vecA, vecB);
+
+  // fallback jaccard if cos 0
+  if(cos === 0){
+    cos = tokenJaccard(tokensA, tokensB);
+  }
+
+  // trigram jaccard
+  const tri = trigramJaccard(a, b);
+
+  // token jaccard
+  const tokJ = tokenJaccard(tokensA, tokensB);
+
+  // normalized levenshtein (for short text/phrases)
+  const lev = normLevenshteinSim(a.length<300? a : a.slice(0,300), b.length<300? b : b.slice(0,300));
+
+  // weighted sum — tuned for paraphrase sensitivity
+  const w = {
+    cos: 0.35,
+    tri: 0.30,
+    tokJ: 0.20,
+    lev: 0.15
+  };
+  const score = Math.min(1, w.cos*cos + w.tri*tri + w.tokJ*tokJ + w.lev*lev);
+  return score;
+}
+
+// Sentence highlight similarity (uses hybrid)
+function sentenceHighlights(textA, textB, threshold){
+  const sA = splitSentences(textA);
+  const sB = splitSentences(textB);
+  const highlightsA = [], highlightsB = [];
+  for(let i=0;i<sA.length;i++){
+    for(let j=0;j<sB.length;j++){
+      const s = hybridSimilarity(sA[i], sB[j]);
+      if(s >= threshold){
+        highlightsA.push({i, sent: sA[i], score: s});
+        highlightsB.push({j, sent: sB[j], score: s});
+      }
+    }
+  }
+  const uniqA = Object.values(highlightsA.reduce((acc,h)=>{ acc[h.i]=h; return acc; }, {}));
+  const uniqB = Object.values(highlightsB.reduce((acc,h)=>{ acc[h.j]=h; return acc; }, {}));
+  return { highlightsA: uniqA, highlightsB: uniqB };
+}
+
+function splitSentences(text){
+  if(!text) return [];
+  return text.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean);
+}
+
+// Main compute with progress
+async function computeAll(a,b, threshold){
+  if(progressBar) progressBar.style.width='30%';
+  await new Promise(r=>setTimeout(r,100));
+
+  // fast exact equality
+  if(a === b && a.trim().length>0){
+    const s = splitSentences(a);
+    const h = s.map(s=>({sent:s, score:1}));
+    if(progressBar) progressBar.style.width='100%';
+    return {sim:1, highlightsA:h, highlightsB:h, elapsed:0.01};
+  }
+
+  // hybrid global similarity (on full text)
+  const sim = hybridSimilarity(a,b);
+
+  if(progressBar) progressBar.style.width='60%';
+  await new Promise(r=>setTimeout(r,90));
+
+  // sentence highlights
+  const highlights = sentenceHighlights(a,b, threshold);
+  if(progressBar) progressBar.style.width='95%';
+  await new Promise(r=>setTimeout(r,80));
+  if(progressBar) progressBar.style.width='0%';
+
+  return {sim, highlightsA: highlights.highlightsA, highlightsB: highlights.highlightsB, elapsed:0.25};
+}
+
+/* -----------------------
+   Event handlers
+------------------------*/
+checkBtn.addEventListener('click', async ()=>{
+  const a = textA.value || '';
+  const b = textB.value || '';
+  if(!a.trim() || !b.trim()){ alert('Masukkan kedua teks/tugas terlebih dahulu.'); return; }
+  checkBtn.disabled = true; checkBtn.textContent = 'Memeriksa…';
+  resultArea.style.display = 'none';
+  const threshold = parseFloat(thresh.value);
+
+  const t0 = performance.now();
+  const res = await computeAll(a,b,threshold);
+  const t1 = performance.now();
+  const perc = Math.round(res.sim*10000)/100;
+  scoreVal.textContent = perc + '%'; sideScore.textContent = perc + '%';
+
+  // category
+  if(perc > 60){ cat.textContent = 'Mencurigakan'; cat.style.color = 'var(--danger)'; }
+  else if(perc >= 30){ cat.textContent = 'Mirip'; cat.style.color = 'var(--warn)'; }
+  else { cat.textContent = 'Aman'; cat.style.color = 'var(--safe)'; }
+
+  // render highlights
+  function render(container, list){
+    container.innerHTML = '';
+    if(!list || list.length===0){ container.innerHTML = '<div class="snippet small">Tidak ditemukan kalimat mirip pada threshold ini.</div>'; return; }
+    list.forEach(it=>{
+      const d = document.createElement('div'); d.className='snippet';
+      d.innerHTML = `<div class="meta">Skor: ${(it.score*100).toFixed(1)}%</div><div style="margin-top:6px">${escapeHtml(it.sent)}</div>`;
+      container.appendChild(d);
+    });
+  }
+  render(highA, res.highlightsA);
+  render(highB, res.highlightsB);
+
+  summaryBox.innerHTML = `<strong>Skor:</strong> ${perc}% — <em>${cat.textContent}</em><br><span class="meta">Waktu proses: ${((t1-t0)/1000).toFixed(2)}s · Highlight A: ${res.highlightsA.length}, B: ${res.highlightsB.length}</span>`;
+  timeElapsed.textContent = ((t1-t0)/1000).toFixed(2) + 's';
+  resultArea.style.display = 'block';
+
+  window._lastReport = {a,b,perc,highlightsA:res.highlightsA,highlightsB:res.highlightsB,elapsed:((t1-t0)/1000).toFixed(2)};
+  checkBtn.disabled = false; checkBtn.textContent = 'Periksa Kemiripan';
+});
+
+// Reset
+resetBtn.addEventListener('click', ()=>{
+  textA.value=''; textB.value=''; if(nameA) nameA.textContent='kosong'; if(nameB) nameB.textContent='kosong';
+  updateLen(); resultArea.style.display='none'; summaryBox.innerHTML='Belum ada pengecekan.'; window._lastReport=null;
+});
+
+// Exports
+exportTxt.addEventListener('click', ()=>{
+  if(!window._lastReport){ alert('Belum ada laporan.'); return; }
+  const r = window._lastReport;
+  let txt = `LAPORAN SMARTEDU CHECK PRO\n\nSkor: ${r.perc}%\nWaktu: ${r.elapsed}s\n\n-- TEKS A --\n${r.a}\n\n-- TEKS B --\n${r.b}\n\n-- HIGHLIGHT A --\n`;
+  r.highlightsA.forEach(h=> txt += `- (${(h.score*100).toFixed(1)}%) ${h.sent}\n`);
+  txt += `\n-- HIGHLIGHT B --\n`;
+  r.highlightsB.forEach(h=> txt += `- (${(h.score*100).toFixed(1)}%) ${h.sent}\n`);
+  const blob = new Blob([txt], {type:'text/plain'}); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'laporan_smartedu_pro.txt'; a.click(); URL.revokeObjectURL(url);
+});
+exportCsv.addEventListener('click', ()=>{
+  if(!window._lastReport){ alert('Belum ada laporan.'); return; }
+  const r = window._lastReport;
+  let csv = 'type,score,text\n'; csv += `score,${r.perc},\n`; csv += `A,,"${r.a.replace(/"/g,'""')}"\n`; csv += `B,,"${r.b.replace(/"/g,'""')}"\n`;
+  r.highlightsA.forEach(h=> csv += `highlightA,${(h.score*100).toFixed(1)},"${h.sent.replace(/"/g,'""')}"\n`);
+  r.highlightsB.forEach(h=> csv += `highlightB,${(h.score*100).toFixed(1)},"${h.sent.replace(/"/g,'""')}"\n`);
+  const blob = new Blob([csv], {type:'text/csv'}); const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'laporan_smartedu_pro.csv'; a.click(); URL.revokeObjectURL(url);
+});
+copyReport.addEventListener('click', ()=>{
+  if(!window._lastReport){ alert('Belum ada laporan.'); return; }
+  const r = window._lastReport;
+  const txt = `Skor: ${r.perc}%\nHighlights A: ${r.highlightsA.length}, B: ${r.highlightsB.length}\nWaktu: ${r.elapsed}s`;
+  navigator.clipboard?.writeText(txt).then(()=> alert('Ringkasan disalin ke clipboard.'), ()=> alert('Gagal menyalin ke clipboard.'));
+});
+
+/* -----------------------
+   Guru Mode (grades)
+------------------------*/
+const gradeTableBody = document.querySelector('#gradeTable tbody');
+const addManual = $('addManual'), addFromResult = $('addFromResult'), exportGrades = $('exportGrades');
+
+function scoreToGrade(score){
+  // convert % to a school grade (simple mapping)
+  const s = parseFloat(score);
+  if(s < 20) return 100;
+  if(s < 40) return 80;
+  if(s < 60) return 60;
+  return 40;
+}
+function renderGrades(){
+  gradeTableBody.innerHTML = '';
+  const list = window._grades || [];
+  list.forEach((g, idx)=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td contenteditable="true" data-field="name">${escapeHtml(g.name)}</td>
+      <td contenteditable="true" data-field="class">${escapeHtml(g.class)}</td>
+      <td>${g.score}%</td>
+      <td>${g.grade}</td>
+      <td><button class="btn ghost" data-idx="${idx}">Hapus</button></td>`;
+    gradeTableBody.appendChild(tr);
+  });
+  // attach delete handlers
+  gradeTableBody.querySelectorAll('button[data-idx]').forEach(bt=>{
+    bt.addEventListener('click', (e)=>{
+      const i = parseInt(e.currentTarget.dataset.idx);
+      window._grades.splice(i,1);
+      renderGrades();
+    });
+  });
+  // allow editing name/class inline
+  gradeTableBody.querySelectorAll('td[contenteditable]').forEach(td=>{
+    td.addEventListener('blur', (e)=>{
+      const row = td.parentElement;
+      const idx = Array.from(gradeTableBody.children).indexOf(row);
+      const field = td.dataset.field;
+      if(idx >= 0 && window._grades[idx]){
+        window._grades[idx][field] = td.textContent.trim();
+      }
+    });
+  });
+}
+
+addManual.addEventListener('click', ()=>{
+  window._grades = window._grades || [];
+  window._grades.push({name:'Nama Siswa', class:'X', score:'0', grade:100});
+  renderGrades();
+});
+
+addFromResult.addEventListener('click', ()=>{
+  if(!window._lastReport){ alert('Jalankan pengecekan terlebih dahulu.'); return; }
+  window._grades = window._grades || [];
+  const defaultName = prompt('Masukkan nama siswa (ditambahkan ke daftar):','Siswa 1') || 'Siswa';
+  const cls = prompt('Kelas','-') || '-';
+  const sc = window._lastReport.perc || 0;
+  const gr = scoreToGrade(sc);
+  window._grades.push({name:defaultName, class:cls, score: sc, grade: gr});
+  renderGrades();
+});
+
+exportGrades.addEventListener('click', ()=>{
+  const list = window._grades || [];
+  if(!list.length){ alert('Belum ada data nilai.'); return; }
+  let csv = 'name,class,score,grade\n';
+  list.forEach(r=> csv += `"${r.name.replace(/"/g,'""')}","${r.class.replace(/"/g,'""')}",${r.score},${r.grade}\n`);
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'grades.csv'; a.click(); URL.revokeObjectURL(a.href);
+});
+
+/* -----------------------
+   Helpers: ensure pdfjs worker configured
+------------------------*/
+if(window.pdfjsLib){
+  try{
+    // use built-in worker from CDN if available
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+  }catch(e){
+    console.warn('pdfjs worker setup failed', e);
+  }
+}
+
+</script>
+</body>
+</html>
