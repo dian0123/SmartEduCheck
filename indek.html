@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SmartEdu Check</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="/static/styles.css">
+
+  <!-- Mammoth (DOCX) -->
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+
+  <!-- PDF.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+</head>
+
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">SE</div>
+      <div>
+        <h1>SmartEdu Check</h1>
+        <p class="subtitle">Pendeteksi kemiripan & parafrase (PDF/DOCX/TXT)</p>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="two">
+        <div class="drop" id="dropA">
+          <strong>Teks A — Siswa 1</strong>
+          <textarea id="textA" placeholder="Masukkan teks A..."></textarea>
+          <input type="file" id="fileA" accept=".txt,.docx,.pdf">
+        </div>
+
+        <div class="drop" id="dropB">
+          <strong>Teks B — Siswa 2</strong>
+          <textarea id="textB" placeholder="Masukkan teks B..."></textarea>
+          <input type="file" id="fileB" accept=".txt,.docx,.pdf">
+        </div>
+      </div>
+
+      <button id="check" class="btn">Periksa Kemiripan</button>
+
+      <div id="resultArea" style="display:none">
+        <h2>Hasil</h2>
+        <div id="scoreVal">0%</div>
+        <div id="cat"></div>
+
+        <h3>Highlight Teks A</h3>
+        <div id="highA"></div>
+
+        <h3>Highlight Teks B</h3>
+        <div id="highB"></div>
+      </div>
+    </main>
+
+    <footer>SmartEdu Check © 2025</footer>
+  </div>
+
+  <!-- JS -->
+  <script src="/static/script.js"></script>
+</body>
+</html>
